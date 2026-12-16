@@ -66,6 +66,7 @@ header p{margin:6px 0 0;opacity:.85;font-size:14px}
 .bar i{display:block;height:14px;background:var(--co2)}.bar em{font-style:normal;text-align:right;color:var(--mut)}
 .bar.on span{font-weight:700;color:var(--co2)}
 </style>
+<div class="wrap" id="ledsum" style="padding-top:14px;font-size:14px"></div>
 <section class="wrap kpi">
  <div><h3>공급 모델별</h3><div class="tiles" id="tiles"></div></div>
  <div><h3>파이프라인 단계</h3><div class="bars" id="bars"></div></div>
@@ -84,7 +85,7 @@ header p{margin:6px 0 0;opacity:.85;font-size:14px}
  <input id="q" type="search" placeholder="바이어·국가·채널·담당자 검색">
  <select id="fRegion"><option value="">전체 지역</option></select>
  <select id="fOwner"><option value="">전체 담당</option></select>
- <select id="fBrand"><option value="">전체 브랜드</option><option value="ahc">AHC 정식 가능</option><option value="grey">AHC 그레이</option><option value="drg">닥터지 ★★+</option><option value="em">이머징 ★★+</option><option value="rev">REVCELL (에스테틱)</option></select>
+ <select id="fBrand"><option value="">전체 브랜드</option><option value="ahc">AHC 정식 가능</option><option value="grey">AHC 그레이</option><option value="drg">닥터지 ★★+</option><option value="em">이머징 ★★+</option><option value="rev">REVCELL (에스테틱)</option><option value="led">장부 거래 있음</option></select>
  <button class="btn" id="reset">초기화</button>
  <button class="btn" id="reload">새로고침</button>
  <button class="btn" id="logout">로그아웃</button>
@@ -111,9 +112,14 @@ td select{font-size:14px;height:36px;border:1px solid var(--line);background:var
 @media(max-width:700px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--line)}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:6.5em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:6em;margin-inline-start:-6.5em;color:var(--mut);font-size:12px}.stack td:empty{display:none}}
 </style>
 <main class="wrap">
- <table class="stack"><thead><tr><th>우선</th><th>모델</th><th>바이어</th><th>국가</th><th>AHC</th><th>그레이</th><th>닥터지</th><th>이머징</th><th>담당</th><th>단계</th><th>목표 · 다음 액션</th></tr></thead><tbody id="tb"></tbody></table>
+ <table class="stack"><thead><tr><th>우선</th><th>모델</th><th>바이어</th><th>국가</th><th>AHC</th><th>그레이</th><th>닥터지</th><th>이머징</th><th>담당</th><th>단계</th><th>장부 실적</th><th>목표 · 다음 액션</th></tr></thead><tbody id="tb"></tbody></table>
  <div class="empty" id="empty" hidden></div>
  <button class="btn more" id="more" hidden>더 보기</button>
+ <section id="ledonly" hidden style="margin:8px 0 48px;border-top:2px solid var(--ink);padding-top:14px">
+  <h3 style="font-size:18px">장부에만 있는 거래처 <span id="ledcnt"></span>곳</h3>
+  <p class="sub" style="margin:4px 0 10px">오더·수금장부(거래처 탭·오더 행)에 있지만 바이어 관리에서 이름이 매칭되지 않은 곳입니다. 같은 회사가 이미 있으면 그 바이어를 열어 ‘장부 거래처명’에 장부 이름을 입력하세요.</p>
+  <ul id="ledlist" style="display:grid;gap:8px;padding:0;list-style:none"></ul>
+ </section>
 </main>
 
 <style>
@@ -142,11 +148,18 @@ const PRI={'1차':1,'2차':2,'3차':3};
 const F=[['name','바이어','w'],['model','공급 모델','',MODELS],['pri','우선순위','',['1차','2차','3차']],['region','지역'],['country','국가'],['ch','채널·유형','w'],
 ['ahc','AHC 정식 (0-3)','','n'],['grey','AHC 그레이 (0-3)','','n'],['drg','닥터지 (0-3)','','n'],['em','이머징 (0-3)','','n'],
 ['limit','AHC 제한·주의','w'],['owner','담당','',OWNERS],['stage','단계','',STAGES],['contact','담당자'],['phone','전화'],['email','이메일','w'],['web','웹사이트'],['addr','주소'],
-['target','총판 목표 (연)'],['reason','추천 이유','w','t'],['next','다음 액션','w'],['memo','메모','w','t'],['ref','출처','w']];
+['target','총판 목표 (연)'],['ledger','장부 거래처명 (자동 매칭이 안 될 때 장부 이름 그대로)','w'],['reason','추천 이유','w','t'],['next','다음 액션','w'],['memo','메모','w','t'],['ref','출처','w']];
 const $=s=>document.querySelector(s);
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const today=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
 const st=n=>{n=+n||0;return n?'<span class="st">'+'★'.repeat(n)+'</span>':'<span class="st z">–</span>'};
+let LED=[],LEDAT='',LEDERR='';
+const norm=s=>String(s||'').toLowerCase().replace(/주식회사|\(주\)|co\.?,?\s*ltd|llc|inc\b|corp(oration)?|cosmetics?|international|trading|\.uz|\.com|\.co\.kr/g,'').replace(/[^a-z0-9가-힣]/g,'');
+const won=n=>'₩'+Math.round(n||0).toLocaleString('ko-KR');
+function led(b){
+ if(b.ledger){const k=norm(b.ledger);return LED.find(x=>x.name===b.ledger||x.id===b.ledger||norm(x.name)===k)||null}
+ const k=norm(b.name);if(!k)return null;
+ return LED.find(x=>{const j=norm(x.name);return j&&(j===k||(Math.min(j.length,k.length)>=4&&(j.includes(k)||k.includes(j))))})||null}
 let all=new Map(),db=null,fModel='',fStage='',shown=80,editing=null;
 const blocked=b=>/불가|독점/.test(b.limit||'');
 function pass(b){
@@ -161,6 +174,7 @@ function pass(b){
  if(br==='drg'&&!(b.drg>=2))return false;
  if(br==='em'&&!(b.em>=2))return false;
  if(br==='rev'&&!b.revcell)return false;
+ if(br==='led'&&!led(b))return false;
  if(q&&![b.name,b.country,b.ch,b.contact,b.owner,b.memo,b.region].join(' ').toLowerCase().includes(q))return false;
  return true}
 function sorted(){return [...all.values()].sort((a,b)=>MODELS.indexOf(a.model)-MODELS.indexOf(b.model)||(PRI[a.pri]||9)-(PRI[b.pri]||9)||String(a.region).localeCompare(b.region)||String(a.name).localeCompare(b.name))}
@@ -180,13 +194,23 @@ function render(){
   <td>${blocked(b)?'<span class="st z">불가</span>':st(b.ahc)}</td><td>${st(b.grey)}</td><td>${st(b.drg)}</td><td>${st(b.em)}${b.revcell?' <span class="sub">REVCELL</span>':''}</td>
   <td><select data-k="owner" aria-label="담당">${OWNERS.map(o=>`<option${o===b.owner?' selected':''}>${o}</option>`).join('')}</select></td>
   <td><select data-k="stage" aria-label="단계">${STAGES.map(o=>`<option${o===b.stage?' selected':''}>${o}</option>`).join('')}</select></td>
+  <td data-l="장부 실적">${(L=>!L?'<span class="sub">–</span>':L.orders?`<b>${won(L.sales)}</b><span class="sub">오더 ${L.orders}건 · 최근 ${esc(L.last)}</span>${L.due>0?`<span class="lim">미수 ${won(L.due)}</span>`:''}`:`<span class="sub">장부 등록 ${esc(L.id)} · ${esc(L.stage||'오더 없음')}</span>`)(led(b))}</td>
   <td>${b.target?`<b>${esc(b.target)}</b><br>`:''}${esc(b.next)}<span class="sub">${esc(b.updatedAt)}</span></td></tr>`}).join('');
  $('#more').hidden=rows.length<=shown;
  $('#empty').hidden=!!rows.length||!all.size;
  $('#empty').textContent='조건에 맞는 바이어가 없습니다.';
+ renderLed(list);
  const regs=[...new Set(list.map(b=>b.region).filter(Boolean))].sort(),rs=$('#fRegion'),rv=rs.value;
  if(rs.options.length-1!==regs.length){rs.innerHTML='<option value="">전체 지역</option>'+regs.map(r=>`<option>${esc(r)}</option>`).join('');rs.value=rv}
 }
+function renderLed(list){
+ const used=new Set(list.map(led).filter(Boolean));
+ const only=LED.filter(x=>!used.has(x));
+ const tot=LED.reduce((a,x)=>(a.s+=x.sales,a.d+=x.due,a),{s:0,d:0});
+ $('#ledsum').innerHTML=LEDERR?`장부 연동 오류: ${esc(LEDERR)}`:LED.length?`<b>오더·수금장부 연동</b> · 거래처 ${LED.length}곳 · 누적 매출 ${won(tot.s)} · 미수 ${won(tot.d)} · ${esc(LEDAT)} 기준`:'';
+ $('#ledonly').hidden=!only.length;
+ $('#ledlist').innerHTML=only.map(x=>`<li><b>${esc(x.name)}</b> <span class="sub">${esc([x.id,x.country,x.owner,x.orders?`오더 ${x.orders}건 · ${won(x.sales)}`:(x.stage||'')].filter(Boolean).join(' · '))}</span> <button class="btn" data-addled="${LED.indexOf(x)}">바이어로 추가</button></li>`).join('');
+ $('#ledcnt').textContent=only.length}
 $('#fOwner').innerHTML+=OWNERS.map(o=>`<option>${o}</option>`).join('');
 const API="https://script.google.com/macros/s/AKfycbw0Sqj9I5RbQClDFJ24oTwter-J9lT2DY9LoroUd_CS0XnNNSbM3gNpAhe0ZOrpQhuAhA/exec";
 let PIN='';try{PIN=sessionStorage.getItem('jhb_pin')||''}catch(e){}
@@ -196,7 +220,7 @@ async function call(fn,b){
 function fail(e){if(String(e&&e.message||e).includes('PIN')){logout(PIN?'비밀번호가 틀립니다':'')}else $('#sync').textContent='오류: '+(e&&e.message||e)}
 function logout(msg){PIN='';try{sessionStorage.removeItem('jhb_pin')}catch(x){}all=new Map();render();$('#gate').hidden=false;$('#gm').textContent=msg||'';$('#pin').value='';$('#pin').focus()}
 async function load(){$('#sync').textContent='불러오는 중…';
- try{const j=await call('list');all=new Map(j.rows.map(x=>[x.id,x]));
+ try{const j=await call('list');all=new Map(j.rows.map(x=>[x.id,x]));LED=(j.ledger&&j.ledger.list)||[];LEDAT=(j.ledger&&j.ledger.at)||'';LEDERR=(j.ledger&&j.ledger.err)||'';
   $('#sync').textContent=`구글 시트 연동 · ${all.size}곳 · ${new Date().toLocaleTimeString('ko-KR',{hour:'2-digit',minute:'2-digit'})} 기준`;render()}catch(e){fail(e)}}
 async function save(id,patch){
  const b={...(all.get(id)||{}),...patch};if(id)b.id=id;
@@ -209,6 +233,7 @@ let idle=Date.now();['click','keydown','scroll','touchstart'].forEach(t=>documen
 setInterval(()=>{if(PIN&&Date.now()-idle>30*60*1000)logout('30분 동안 사용하지 않아 자동 로그아웃되었습니다')},30000);
 setInterval(()=>{if(PIN&&$('#panel').hidden&&document.visibilityState==='visible')load()},120000);
 document.addEventListener('click',e=>{
+ const a=e.target.closest('[data-addled]');if(a){const x=LED[+a.dataset.addled];if(x)open(null,{name:x.name,ledger:x.name,country:x.country||'',region:x.region||'',ch:x.ch||'',owner:OWNERS.includes(x.owner)?x.owner:(x.owner==='튀엔'?'트웬':'미정'),stage:x.orders>1?'정기 거래':x.orders?'첫 오더':'컨택',model:'단순공급',memo:'장부 거래처 '+(x.id||'(미등록)')});return}
  const t=e.target.closest('[data-m],[data-s],[data-open]');if(!t)return;
  if(t.dataset.m!==undefined){fModel=fModel===t.dataset.m?'':t.dataset.m;shown=80;render()}
  else if(t.dataset.s!==undefined){fStage=fStage===t.dataset.s?'':t.dataset.s;shown=80;render()}
@@ -217,8 +242,8 @@ $('#tb').addEventListener('change',e=>{const s=e.target.closest('select');if(!s)
 ['#q','#fRegion','#fOwner','#fBrand'].forEach(s=>$(s).addEventListener('input',()=>{shown=80;render()}));
 $('#reset').onclick=()=>{$('#q').value='';$('#fRegion').value='';$('#fOwner').value='';$('#fBrand').value='';fModel='';fStage='';render()};
 $('#more').onclick=()=>{shown+=120;render()};
-function open(id){
- editing=id;const b=all.get(id)||{model:'단순공급',pri:'2차',stage:'미컨택',owner:'이영화',ahc:0,grey:0,drg:0,em:0};
+function open(id,pre){
+ editing=id;const b=all.get(id)||Object.assign({model:'단순공급',pri:'2차',stage:'미컨택',owner:'이영화',ahc:0,grey:0,drg:0,em:0},pre||{});
  $('#ptitle').textContent=id?b.name:'새 바이어';$('#msg').textContent='';
  $('#fields').innerHTML=F.map(([k,l,w,o])=>{const v=b[k]??'';let c;
   if(Array.isArray(o))c=`<select name="${k}">${o.map(x=>`<option${x===v?' selected':''}>${x}</option>`).join('')}</select>`;
@@ -236,7 +261,7 @@ $('#frm').addEventListener('submit',async e=>{e.preventDefault();
  const id=await save(editing,d);
  if(id){$('#msg').textContent='저장됨';editing=id}});
 $('#csv').onclick=async()=>{
- const cols=['pri','model','region','country','name','ch','ahc','grey','drg','em','limit','owner','stage','contact','phone','email','web','addr','next','memo'];
+ const cols=['pri','model','region','country','name','ch','ahc','grey','drg','em','limit','owner','stage','ledger','contact','phone','email','web','addr','next','memo'];
  const q=v=>'"'+String(v??'').replace(/"/g,'""')+'"';
  const txt=[cols.join(',')].concat(sorted().filter(pass).map(b=>cols.map(c=>q(b[c])).join(','))).join('\n');
  try{await navigator.clipboard.writeText(txt);$('#csv').textContent='복사됨 ✓'}catch(e){$('#csv').textContent='복사 실패'}
