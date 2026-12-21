@@ -59,7 +59,7 @@ nav a[aria-current=page]{color:var(--ink);border-color:var(--red)}
 #status{color:var(--mute);font-size:14px;min-height:20px}
 </style>
 <nav><div class="wrap">
-  <a href="#" data-v="todo">해야 할 일</a><a href="#" data-v="idea">하면 좋은 것</a><a href="#" data-v="done">완료</a><a href="#" data-v="team">팀원별</a><a href="#" data-v="accounts">로그인 정보</a>
+  <a href="#" data-v="todo">해야 할 일</a><a href="#" data-v="idea">하면 좋은 것</a><a href="#" data-v="done">완료</a><a href="#" data-v="reg">등록현황</a><a href="#" data-v="team">팀원별</a><a href="#" data-v="accounts">로그인 정보</a>
 </div></nav>
 
 <main class="wrap">
@@ -122,6 +122,23 @@ dialog textarea{min-height:90px;resize:vertical}
 #toast{position:fixed;left:50%;bottom:18px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 14px;display:none;gap:12px;align-items:center;z-index:20;max-width:92vw}
 #toast button{background:none;border:1px solid var(--bg);color:var(--bg);min-height:40px;padding:0 12px}
 footer{color:var(--mute);font-size:13px;padding:24px 0 40px}
+</style>
+<style>
+.rsum{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin:0 0 6px}
+@media(max-width:700px){.rsum{grid-template-columns:1fr}}
+.rcard{border:1px solid var(--line);border-top:4px solid var(--slate);padding:10px 14px;background:var(--card)}
+.rcard h3{margin:0 0 4px;font-size:16px}.rcard p{margin:0;font-size:14px}.rcard b{font:700 20px Inter}.rcard .rr{color:var(--red)}
+.m{color:var(--mute);font-size:13px}.ok{color:#1f7a4d;font-weight:700;font-size:13px}
+.rg{display:flex;gap:6px;align-items:center;font-size:14px;min-height:44px}
+.rwrap{overflow-x:auto;border-top:1px solid var(--ink);margin-bottom:24px}
+.rtab{border-collapse:collapse;width:100%;min-width:980px;font-size:14px}
+.rtab th{text-align:left;font-size:13px;color:var(--mute);padding:8px 6px;border-bottom:1px solid var(--line);position:sticky;top:0;background:var(--bg)}
+.rtab td{padding:6px;border-bottom:1px solid var(--line);vertical-align:middle}
+.rtab .rn{min-width:260px;overflow-wrap:anywhere}.rtab .rn small{display:block;color:var(--mute);font-size:12px}
+.rtab tr.off td{opacity:.55}
+.rsel{height:36px;border:1px solid var(--line);padding:0 6px;font-size:14px;font-weight:600;background:var(--card)}
+.rs0{color:var(--mute)}.rs1{color:#a86a00}.rs2{color:var(--slate)}.rs3{color:#1f7a4d;background:light-dark(#e6f4ec,#14301f)}.rs4{color:#fff;background:var(--red);border-color:var(--red)}.rs5{color:var(--mute);text-decoration:line-through}
+.rin{height:36px;border:1px solid var(--line);background:var(--card);padding:0 8px;font-size:14px;width:110px}.rin.rm{width:220px}
 </style>
 </main>
 
@@ -188,7 +205,7 @@ const fillSel=(el,arr,first)=>{const v=el.value;el.innerHTML=(first?`<option val
 let busyN=0;const busy=on=>{busyN+=on?1:-1;$('busy').style.width=busyN>0?'70%':'0'};
 const API='https://script.google.com/macros/s/AKfycbxsGey0Scg2G0vizMrzfCmL-W7oisxlcr9-QvFBVWbMF3c7HcW5RMPdfwFhEI8Wcw/exec';
 function call(fn,arg){busy(true);return fetch(API,{method:'POST',credentials:'omit',redirect:'follow',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({fn,k:S.key,arg})}).then(r=>{if(!r.ok)throw new Error('HTTP '+r.status);return r.json()}).then(j=>{busy(false);if(!j.ok)throw new Error(j.error);return j.data}).catch(e=>{busy(false);throw e})}
-function apply(d){S.items=d.items;S.team=d.team;S.acc=d.acc;S.areas=d.areas;S.loaded=true;$('sheetLink').href=d.sheetUrl;$('status').textContent='';fillSel($('fa'),S.areas,'모든 분야');render()}
+function apply(d){S.items=d.items;S.team=d.team;S.acc=d.acc;S.areas=d.areas;S.loaded=true;S.regL=0;$('sheetLink').href=d.sheetUrl;$('status').textContent='';fillSel($('fa'),S.areas,'모든 분야');render()}
 async function run(fn,arg,msg,undo){try{apply(await call(fn,arg));if(msg)toast(msg,undo);return true}catch(e){if(/ACCESS_CODE/.test(e&&e.message||e)){askCode('접속 코드가 바뀌었습니다. 다시 입력하세요.');return false}toast('저장하지 못했습니다: '+(e&&e.message||e));return false}}
 S.key=(()=>{try{return sessionStorage.getItem('jhk')||''}catch(_){return ''}})();
 function askCode(msg){$('lgMsg').textContent=msg||'';$('lg_k').value='';if(!$('dlgL').open)$('dlgL').showModal();$('lg_k').focus()}
@@ -241,8 +258,8 @@ function accView(){
 function render(){
   stats();
   document.querySelectorAll('nav a').forEach(a=>{if(a.dataset.v===S.view)a.setAttribute('aria-current','page');else a.removeAttribute('aria-current')});
-  $('bar').style.display=S.view==='accounts'?'none':'';
-  $('view').innerHTML=S.view==='team'?teamView():S.view==='accounts'?accView():listView(S.view);
+  $('bar').style.display=(S.view==='accounts'||S.view==='reg')?'none':'';
+  $('view').innerHTML=S.view==='reg'?regView():S.view==='team'?teamView():S.view==='accounts'?accView():listView(S.view);
   fillSel($('fw'),people(),'모든 담당');
 }
 function go(v){S.view=v;try{sessionStorage.setItem('v',v)}catch(_){}render();window.scrollTo(0,0)}
@@ -300,6 +317,51 @@ $('view').addEventListener('click',async e=>{
   else if(act==='start')await run('saveItem',{...was,s:'진행 중'},'진행 중으로 바꿨습니다.',()=>run('saveItem',was,'되돌렸습니다.'));
   else if(act==='edit'||r.tagName==='LI')openItem(i.id);
 });
+const RC={'미등록':'rs0','등록 예정':'rs1','심사 중':'rs2','등록':'rs3','반려':'rs4','삭제':'rs5'};
+const RF=[['tk','트레이드코리아'],['bk','바이코리아'],['ec','EC21']];
+S.reg=null;S.rf={b:'',q:'',gap:false,st:''};
+function loadReg(){$('status').textContent='등록현황 불러오는 중…';call('getReg').then(d=>{S.reg=d;S.regL=0;$('status').textContent='';if(S.view==='reg')render()}).catch(e=>{if(/ACCESS_CODE/.test(e&&e.message||e))askCode('접속 코드가 맞지 않습니다.');else $('status').textContent='등록현황을 불러오지 못했습니다. ('+(e&&e.message||e)+')'})}
+function regRows(){
+  const f=S.rf,q=f.q.trim().toLowerCase();
+  return S.reg.items.filter(p=>(!f.b||p.brand===f.b)&&(!q||(p.no+' '+p.brand+' '+p.name+' '+p.en+' '+p.memo).toLowerCase().includes(q))
+    &&(!f.gap||(p.on&&RF.some(([k])=>p[k]==='미등록'||p[k]==='반려')))&&(!f.st||RF.some(([k])=>p[k]===f.st)));
+}
+function regSum(){
+  const a=S.reg.items.filter(p=>p.on);
+  return `<div class="rsum">`+RF.map(([k,n])=>{const c=s=>a.filter(p=>p[k]===s).length;
+    return `<div class="rcard"><h3>${n}</h3><p><b>${c('등록')}</b> 등록 · <b>${c('심사 중')}</b> 심사 중 · <b class="rr">${c('반려')}</b> 반려</p><p class="m">포털 노출 ${a.length}개 중 미등록 ${c('미등록')+c('등록 예정')}</p></div>`}).join('')+`</div>`;
+}
+function regTable(){
+  const rows=regRows();
+  if(!rows.length)return `<p class="empty">해당하는 제품이 없습니다.</p>`;
+  const sel=(p,k)=>`<select class="rsel ${RC[p[k]]||''}" data-no="${p.no}" data-f="${k}" aria-label="${esc(p.name)} ${k}">${S.reg.st.map(s=>`<option${s===p[k]?' selected':''}>${s}</option>`).join('')}</select>`;
+  return `<div class="rwrap"><table class="rtab"><thead><tr><th>No</th><th>브랜드</th><th>제품</th><th>포털</th>${RF.map(([,n])=>`<th>${n}</th>`).join('')}<th>링크드인</th><th>메모</th></tr></thead><tbody>`+
+    rows.map(p=>`<tr${p.on?'':' class="off"'}><td>${p.no}</td><td>${esc(p.brand)}</td><td class="rn">${esc(p.name)}${p.upd?`<small>수정 ${esc(p.upd)}</small>`:''}</td><td>${p.on?'<span class="ok">노출</span>':'<span class="m">숨김</span>'}</td>`+
+      RF.map(([k])=>`<td>${sel(p,k)}</td>`).join('')+
+      `<td><input class="rin" data-no="${p.no}" data-f="li" value="${esc(p.li)}" placeholder="게시일" maxlength="40"></td><td><input class="rin rm" data-no="${p.no}" data-f="memo" value="${esc(p.memo)}" placeholder="반려 사유 등" maxlength="300"></td></tr>`).join('')+`</tbody></table></div>`;
+}
+function regView(){
+  if(!S.reg){if(S.loaded&&!S.regL){S.regL=1;loadReg();}return `<p class="empty">불러오는 중…</p>`;}
+  const brands=[...new Set(S.reg.items.map(p=>p.brand).filter(Boolean))];
+  return `<p class="note">포털 제품 DB 기준으로 채널별 등록 상태를 관리합니다. 상태를 바꾸면 바로 시트에 저장됩니다. 신규 제품은 포털 DB에 올리면 자동으로 여기에 나타납니다.</p>${regSum()}
+  <div class="bar"><input id="rq" type="search" placeholder="검색 (No·제품·메모)" value="${esc(S.rf.q)}" aria-label="제품 검색">
+  <select id="rb" aria-label="브랜드"><option value="">모든 브랜드</option>${brands.map(b=>`<option${b===S.rf.b?' selected':''}>${esc(b)}</option>`).join('')}</select>
+  <select id="rst" aria-label="상태"><option value="">모든 상태</option>${S.reg.st.map(s=>`<option${s===S.rf.st?' selected':''}>${s}</option>`).join('')}</select>
+  <label class="rg"><input type="checkbox" id="rgap"${S.rf.gap?' checked':''}> 빠진 것만 (포털 노출 중 미등록·반려)</label>
+  <button class="btn ghost" id="rre" type="button">새로고침</button></div><div id="regT">${regTable()}</div>`;
+}
+$('view').addEventListener('input',e=>{if(S.view!=='reg')return;const t=e.target;
+  if(t.id==='rq'){S.rf.q=t.value;$('regT').innerHTML=regTable()}});
+$('view').addEventListener('change',async e=>{if(S.view!=='reg')return;const t=e.target;
+  if(t.id==='rb'){S.rf.b=t.value;$('regT').innerHTML=regTable();return}
+  if(t.id==='rst'){S.rf.st=t.value;$('regT').innerHTML=regTable();return}
+  if(t.id==='rgap'){S.rf.gap=t.checked;$('regT').innerHTML=regTable();return}
+  const f=t.dataset.f,no=Number(t.dataset.no);if(!f||!no)return;
+  const p=S.reg.items.find(x=>x.no===no),old=p[f],v=t.value;p[f]=v;if(t.tagName==='SELECT')t.className='rsel '+(RC[v]||'');
+  try{S.reg=await call('saveReg',{no,f,v});const sc=window.scrollY;const sum=document.querySelector('.rsum');if(sum)sum.outerHTML=regSum();window.scrollTo(0,sc);toast('저장했습니다.',()=>call('saveReg',{no,f,v:old}).then(d=>{S.reg=d;render();toast('되돌렸습니다.')}))}
+  catch(err){p[f]=old;$('regT').innerHTML=regTable();toast('저장하지 못했습니다: '+(err&&err.message||err))}
+});
+$('view').addEventListener('click',e=>{if(S.view==='reg'&&e.target.id==='rre'){S.reg=null;S.regL=1;loadReg();render()}});
 try{const v=sessionStorage.getItem('v');if(v)S.view=v}catch(_){}
 render();
 $('frmL').addEventListener('submit',e=>{e.preventDefault();S.key=$('lg_k').value.trim();try{sessionStorage.setItem('jhk',S.key)}catch(_){}$('dlgL').close();start()});
