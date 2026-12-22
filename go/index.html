@@ -1,0 +1,30 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
+<title>J HIVE B2B Order Portal</title>
+</head>
+<body style="margin:0;font-family:Inter,system-ui,sans-serif;color:#5b6670;text-align:center;padding:48px 16px">
+<p>J HIVE B2B Order Portal…</p>
+<p><a href="/" style="color:#d7191f">order.jhive.co.kr</a></p>
+<script>
+(function(){
+  var API='https://script.google.com/macros/s/AKfycbxsGey0Scg2G0vizMrzfCmL-W7oisxlcr9-QvFBVWbMF3c7HcW5RMPdfwFhEI8Wcw/exec';
+  var q=location.search.replace(/^\?/,''),p={};
+  if(q&&q.indexOf('=')<0){p.s=q}else{q.split('&').forEach(function(x){var i=x.indexOf('=');if(i>0){try{p[decodeURIComponent(x.slice(0,i))]=decodeURIComponent(x.slice(i+1))}catch(e){}}})}
+  function cl(v,n){return String(v||'').toLowerCase().replace(/[^a-z0-9_-]/g,'').slice(0,n)}
+  var s=cl(p.s,20),c=cl(p.c,60),t=cl(p.t,40),dest='/';
+  if(s){
+    dest='/?src='+s+(c?'&c='+c:'');
+    if(t)dest='/?bb=1&src='+s+(c?'&c='+c:'')+'#'+t;
+    try{localStorage.setItem('jh_src',JSON.stringify({s:s,c:c,at:Date.now()}))}catch(e){}
+    try{var b=JSON.stringify({fn:'hit',arg:{s:s,c:c,t:t,r:document.referrer.slice(0,200),l:(navigator.language||'').slice(0,20)}});
+      if(navigator.sendBeacon)navigator.sendBeacon(API,new Blob([b],{type:'text/plain'}));else fetch(API,{method:'POST',body:b,mode:'no-cors',keepalive:true});}catch(e){}
+  }
+  setTimeout(function(){location.replace(dest)},s?250:0);
+})();
+</script>
+</body>
+</html>
