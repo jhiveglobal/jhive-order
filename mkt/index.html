@@ -2,24 +2,10 @@
 <html lang="ko">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="robots" content="noindex">
 <title>제이하이브 마케팅 관리</title>
+<script>location.replace('https://mkt.jhive.co.kr/'+location.search+location.hash);</script>
+<meta http-equiv="refresh" content="0;url=https://mkt.jhive.co.kr/">
 </head>
-<body style="margin:0;font-family:Inter,'Noto Sans KR',system-ui,sans-serif;background:#f6f7f9;color:#5b6670">
-<p id="ld" style="padding:28px">불러오는 중…</p>
-<script>
-(function(){
-  var U='https://script.google.com/macros/s/AKfycbxsGey0Scg2G0vizMrzfCmL-W7oisxlcr9-QvFBVWbMF3c7HcW5RMPdfwFhEI8Wcw/exec?format=app',K='jh_mkt_app',c=null,shown=false;
-  function show(h){shown=true;document.open();document.write(h);document.close()}
-  try{c=localStorage.getItem(K)}catch(e){}
-  fetch(U,{credentials:'omit'}).then(function(r){return r.text()}).then(function(h){
-    if(!/<html/i.test(h))throw new Error('bad');
-    try{localStorage.setItem(K,h)}catch(e){}
-    if(!shown){if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',function(){if(!shown)show(h)});else show(h)}
-  }).catch(function(){if(!shown){var p=document.getElementById('ld');if(p)p.textContent='불러오지 못했습니다. 새로고침해 주세요.'}});
-  if(c&&/<html/i.test(c)){if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',function(){if(!shown)show(c)});else show(c)}
-})();
-</script>
-</body>
+<body><p style="font-family:sans-serif;padding:28px">새 주소로 이동합니다: <a href="https://mkt.jhive.co.kr/">mkt.jhive.co.kr</a></p></body>
 </html>
